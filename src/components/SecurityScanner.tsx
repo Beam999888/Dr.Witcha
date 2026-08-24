@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { Activity } from '../data/activities';
 import { usePortfolioStore } from '../store/usePortfolioStore';
 import { FaceCanvasOverlay } from './FaceCanvasOverlay';
@@ -33,6 +33,28 @@ export const SecurityScanner: React.FC = () => {
     activity: Activity;
     imageUrl: string;
   } | null>(null);
+  const [scanStarted, setScanStarted] = useState<boolean>(false);
+  const [isAnimating, setIsAnimating] = useState<boolean>(false);
+  const [scanProgress, setScanProgress] = useState<number>(0);
+  const [scanMode, setScanMode] = useState<'target' | 'all'>('target');
+
+  const handleStartScan = useCallback(() => {
+    setScanStarted(true);
+    setIsAnimating(true);
+    setScanProgress(0);
+
+    // Simulate scanning progress from 0 to 100
+    let progress = 0;
+    const interval = setInterval(() => {
+      progress += Math.random() * 15 + 5;
+      if (progress >= 100) {
+        progress = 100;
+        clearInterval(interval);
+        setTimeout(() => setIsAnimating(false), 400);
+      }
+      setScanProgress(Math.min(100, Math.round(progress)));
+    }, 200);
+  }, []);
 
   // Handle uploaded target face photo
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -115,6 +137,144 @@ export const SecurityScanner: React.FC = () => {
         </div>
       </div>
 
+      {/* ===== BEFORE SCAN: Show Start Button ===== */}
+      {!scanStarted && (
+        <motion.div
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.5 }}
+          className="relative rounded-3xl overflow-hidden bg-slate-900 border border-slate-800 shadow-2xl p-10 sm:p-16 flex flex-col items-center justify-center text-center space-y-8"
+        >
+          {/* Pulsing radar rings background */}
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+            <div className="w-64 h-64 rounded-full border border-cyan-500/20 animate-ping" style={{ animationDuration: '3s' }} />
+            <div className="absolute w-48 h-48 rounded-full border border-cyan-400/30 animate-ping" style={{ animationDuration: '2.2s' }} />
+            <div className="absolute w-32 h-32 rounded-full border border-red-500/20 animate-ping" style={{ animationDuration: '4s' }} />
+          </div>
+
+          <div className="relative z-10 space-y-6">
+            <div className="relative inline-flex items-center justify-center">
+              <div className="absolute w-32 h-32 rounded-full border-2 border-cyan-500/30 animate-pulse" />
+              <div className="absolute w-44 h-44 rounded-full border border-cyan-500/10 animate-pulse" style={{ animationDelay: '0.5s' }} />
+              <div className="w-24 h-24 rounded-full bg-gradient-to-br from-cyan-500 to-red-600 flex items-center justify-center shadow-2xl shadow-cyan-900/60">
+                <ShieldAlert size={44} className="text-white" />
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <h2 className="text-2xl sm:text-3xl font-black text-white">
+                พร้อมเริ่มสแกนใบหน้า?
+              </h2>
+              <p className="text-slate-400 text-sm sm:text-base max-w-lg">
+                ระบบ AI Facial Intelligence จะสแกนใบหน้าในคลังภาพกิจกรรมทั้งหมด
+                พร้อมระบุตำแหน่ง นับจำนวนคน และแสดงสถิติเชิงความปลอดภัย
+              </p>
+            </div>
+
+            {/* Scan Mode Selector */}
+            <div className="space-y-3">
+              <label className="text-xs text-slate-400 font-medium">เลือกโหมดสแกน:</label>
+              <div className="inline-flex p-1.5 bg-slate-950 rounded-2xl border border-slate-800">
+                <button
+                  onClick={() => setScanMode('target')}
+                  className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs transition-all duration-300 ${
+                    scanMode === 'target'
+                      ? 'bg-gradient-to-r from-emerald-600 to-emerald-500 text-white shadow-lg shadow-emerald-900/30'
+                      : 'text-slate-400 hover:text-white hover:bg-slate-900'
+                  }`}
+                >
+                  <Target size={16} />
+                  <span>🟢 สแกน ดร.วิชชา เท่านั้น</span>
+                </button>
+                <button
+                  onClick={() => setScanMode('all')}
+                  className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs transition-all duration-300 ${
+                    scanMode === 'all'
+                      ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white shadow-lg shadow-red-900/30'
+                      : 'text-slate-400 hover:text-white hover:bg-slate-900'
+                  }`}
+                >
+                  <Users size={16} />
+                  <span>🔴 สแกนทุกคน & นับจำนวน</span>
+                </button>
+              </div>
+              <p className="text-xs text-slate-500">
+                {scanMode === 'target'
+                  ? '🟢 วงกลมสีเขียว = ดร.วิชชา ฉิมพลี | ใช้ DeepFace AI จำแนกตัวตน'
+                  : '🔴 วงกลมสีแดง = บุคคลอื่น | 🟢 สีเขียว = ดร.วิชชา | นับจำนวนคนทั้งหมด'
+                }
+              </p>
+            </div>
+
+            <button
+              onClick={handleStartScan}
+              className="group relative inline-flex items-center gap-3 px-10 py-4 bg-gradient-to-r from-cyan-600 to-red-600 hover:from-cyan-500 hover:to-red-500 text-white font-extrabold text-base sm:text-lg rounded-2xl shadow-2xl shadow-cyan-900/50 hover:shadow-cyan-800/60 transition-all duration-300 hover:scale-105 active:scale-95"
+            >
+              <span className="relative flex h-4 w-4">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-60"></span>
+                <span className="relative inline-flex rounded-full h-4 w-4 bg-white"></span>
+              </span>
+              🚀 เริ่มทำการสแกน
+              <span className="absolute inset-0 rounded-2xl bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity" />
+            </button>
+
+            <p className="text-xs text-slate-500">
+              ใช้โมเดล AI: YOLOv8 · DeepFace · FaceNet&nbsp;&nbsp;|&nbsp;&nbsp;กดเพื่อเริ่มสแกนอัตโนมัติ
+            </p>
+          </div>
+        </motion.div>
+      )}
+
+      {/* ===== SCANNING ANIMATION ===== */}
+      {isAnimating && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          className="relative rounded-3xl overflow-hidden bg-slate-950 border border-cyan-500/30 shadow-2xl p-10 sm:p-14 flex flex-col items-center justify-center text-center space-y-6"
+        >
+          <div className="relative w-28 h-28">
+            {/* Outer rotating ring */}
+            <div className="absolute inset-0 rounded-full border-4 border-cyan-500/20" />
+            <div className="absolute inset-0 rounded-full border-t-4 border-cyan-400 animate-spin" style={{ animationDuration: '1.2s' }} />
+            {/* Inner pulsing core */}
+            <div className="absolute inset-3 rounded-full bg-gradient-to-br from-cyan-500/20 to-red-500/20 animate-pulse" />
+            <div className="absolute inset-0 flex items-center justify-center">
+              <Target size={36} className="text-cyan-400 animate-pulse" />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <h3 className="text-xl sm:text-2xl font-black text-white">
+              ⏳ กำลังสแกนใบหน้า... {scanProgress}%
+            </h3>
+            <p className="text-sm text-cyan-300 font-medium">
+              {scanProgress < 30 && '🔍 กำลังโหลดโมเดล AI...'}
+              {scanProgress >= 30 && scanProgress < 60 && '🧠 กำลังวิเคราะห์ใบหน้าในภาพกิจกรรม...'}
+              {scanProgress >= 60 && scanProgress < 90 && '📍 กำลังระบุตำแหน่งพิกัดใบหน้า...'}
+              {scanProgress >= 90 && '✅ กำลังสรุปผลการสแกน...'}
+            </p>
+          </div>
+
+          {/* Progress bar */}
+          <div className="w-full max-w-sm h-3 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+            <motion.div
+              className="h-full bg-gradient-to-r from-cyan-500 via-blue-500 to-red-500 rounded-full"
+              initial={{ width: '0%' }}
+              animate={{ width: `${scanProgress}%` }}
+              transition={{ duration: 0.3, ease: 'easeOut' }}
+            />
+          </div>
+
+          <div className="flex items-center gap-2 text-xs text-slate-400">
+            <div className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
+            <span>AI Facial Intelligence Engine Active</span>
+          </div>
+        </motion.div>
+      )}
+
+      {/* ===== SCANNED RESULTS ===== */}
+      {scanStarted && !isAnimating && (
+      <>
       {/* Target Upload & AI Control Bar */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* Target Image Input Box */}
@@ -268,6 +428,8 @@ export const SecurityScanner: React.FC = () => {
               where={item.activity.where}
               year={item.activity.year}
               targetName={targetName}
+              scanMode={scanMode}
+              targetImageUrl={targetImage || undefined}
               onSelectImage={() => {
                 usePortfolioStore.getState().setSelectedActivity(item.activity);
                 usePortfolioStore.getState().setModalOpen(true);
@@ -276,6 +438,9 @@ export const SecurityScanner: React.FC = () => {
           ))}
         </div>
       </div>
+
+      </>
+      )}
 
       {/* Fullscreen Security Lightbox Modal */}
       <AnimatePresence>
