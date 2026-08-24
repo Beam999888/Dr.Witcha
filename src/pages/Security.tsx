@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { SecurityScanner } from '../components/SecurityScanner';
+import DetailModal from '../components/DetailModal';
 import { motion } from 'framer-motion';
 import { usePortfolioStore } from '../store/usePortfolioStore';
 import { Award, Image as ImageIcon, Calendar, CheckCircle2, ShieldAlert, Home, LayoutGrid, AlertTriangle } from 'lucide-react';
@@ -113,6 +114,9 @@ const Security: React.FC = () => {
           </p>
         </div>
       </footer>
+
+      {/* Modal สำหรับดูภาพอื่นๆ ในกิจกรรม (คลิกการ์ดเพื่อเปิด) */}
+      <DetailModal />
     </div>
   );
 };

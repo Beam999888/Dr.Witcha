@@ -101,22 +101,65 @@ const Gallery: React.FC = () => {
             </p>
 
             <div className="flex flex-wrap justify-center items-center gap-3 sm:gap-4">
-              <div className="flex items-center gap-2 px-4 py-2 bg-white/10 backdrop-blur-md rounded-2xl border border-white/10 text-white text-xs sm:text-sm font-semibold">
+              {/* ===== BADGE 1: 84 กิจกรรม - Fade/Slide Up หลังกดเริ่มดึงข้อมูลเสร็จ ===== */}
+              <motion.div
+                initial={{ opacity: 0, y: 40 }}
+                animate={
+                  galleryStarted && !galleryAnimating
+                    ? { opacity: 1, y: 0 }
+                    : { opacity: 0, y: 40 }
+                }
+                transition={{ duration: 0.7, delay: 0.1, ease: 'easeOut' }}
+                className="flex items-center gap-2 px-4 py-2 bg-white/10 backdrop-blur-md rounded-2xl border border-white/10 text-white text-xs sm:text-sm font-semibold"
+              >
                 <Award size={18} className="text-amber-400" />
                 <span>{stats.totalActivities} กิจกรรม</span>
-              </div>
-              <div className="flex items-center gap-2 px-4 py-2 bg-white/10 backdrop-blur-md rounded-2xl border border-white/10 text-white text-xs sm:text-sm font-semibold">
+              </motion.div>
+
+              {/* ===== BADGE 2: 2,097 รูปภาพ - Fade/Slide Up หลังกดเริ่มดึงข้อมูลเสร็จ ===== */}
+              <motion.div
+                initial={{ opacity: 0, y: 40 }}
+                animate={
+                  galleryStarted && !galleryAnimating
+                    ? { opacity: 1, y: 0 }
+                    : { opacity: 0, y: 40 }
+                }
+                transition={{ duration: 0.7, delay: 0.25, ease: 'easeOut' }}
+                className="flex items-center gap-2 px-4 py-2 bg-white/10 backdrop-blur-md rounded-2xl border border-white/10 text-white text-xs sm:text-sm font-semibold"
+              >
                 <ImageIcon size={18} className="text-blue-400" />
                 <span>{stats.totalImages.toLocaleString()} รูปภาพ</span>
-              </div>
-              <div className="flex items-center gap-2 px-4 py-2 bg-white/10 backdrop-blur-md rounded-2xl border border-white/10 text-white text-xs sm:text-sm font-semibold">
+              </motion.div>
+
+              {/* ===== BADGE 3: พ.ศ. - Fade/Slide Up หลังกดเริ่มดึงข้อมูลเสร็จ ===== */}
+              <motion.div
+                initial={{ opacity: 0, y: 40 }}
+                animate={
+                  galleryStarted && !galleryAnimating
+                    ? { opacity: 1, y: 0 }
+                    : { opacity: 0, y: 40 }
+                }
+                transition={{ duration: 0.7, delay: 0.4, ease: 'easeOut' }}
+                className="flex items-center gap-2 px-4 py-2 bg-white/10 backdrop-blur-md rounded-2xl border border-white/10 text-white text-xs sm:text-sm font-semibold"
+              >
                 <Calendar size={18} className="text-emerald-400" />
                 <span>พ.ศ. {stats.minYear} - {stats.maxYear}</span>
-              </div>
-              <div className="flex items-center gap-2 px-4 py-2 bg-emerald-500/20 backdrop-blur-md rounded-2xl border border-emerald-400/30 text-emerald-300 text-xs sm:text-sm font-bold shadow-lg shadow-emerald-950/20">
+              </motion.div>
+
+              {/* ===== BADGE 4: Accuracy - Fade/Slide Up หลังกดเริ่มดึงข้อมูลเสร็จ ===== */}
+              <motion.div
+                initial={{ opacity: 0, y: 40 }}
+                animate={
+                  galleryStarted && !galleryAnimating
+                    ? { opacity: 1, y: 0 }
+                    : { opacity: 0, y: 40 }
+                }
+                transition={{ duration: 0.7, delay: 0.55, ease: 'easeOut' }}
+                className="flex items-center gap-2 px-4 py-2 bg-emerald-500/20 backdrop-blur-md rounded-2xl border border-emerald-400/30 text-emerald-300 text-xs sm:text-sm font-bold shadow-lg shadow-emerald-950/20"
+              >
                 <CheckCircle2 size={18} className="text-emerald-400" />
                 <span>Accuracy: 100%</span>
-              </div>
+              </motion.div>
             </div>
           </motion.div>
         </div>
