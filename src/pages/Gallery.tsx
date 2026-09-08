@@ -6,29 +6,18 @@ import { motion } from 'framer-motion';
 import { usePortfolioStore } from '../store/usePortfolioStore';
 import { Award, Image as ImageIcon, Calendar, CheckCircle2, LayoutGrid, Home, ShieldAlert } from 'lucide-react';
 
+const DATA_SOURCE_URL = 'https://www.dusit.ac.th';
+
 const Gallery: React.FC = () => {
   const { activitiesList } = usePortfolioStore();
   const [galleryStarted, setGalleryStarted] = useState<boolean>(false);
-  const [galleryAnimating, setGalleryAnimating] = useState<boolean>(false);
-  const [galleryProgress, setGalleryProgress] = useState<number>(0);
-  const [galleryUrl, setGalleryUrl] = useState<string>('');
-  const isGalleryUrlValid = galleryUrl.trim() === 'https://www.dusit.ac.th';
+  // Prefilled so the gallery is one click away — the data ships with the app,
+  // so there is nothing to wait for and nothing to type.
+  const [galleryUrl, setGalleryUrl] = useState<string>(DATA_SOURCE_URL);
+  const isGalleryUrlValid = galleryUrl.trim() === DATA_SOURCE_URL;
 
   const handleStartGallery = () => {
     setGalleryStarted(true);
-    setGalleryAnimating(true);
-    setGalleryProgress(0);
-
-    let progress = 0;
-    const interval = setInterval(() => {
-      progress += Math.random() * 2.5 + 0.8;
-      if (progress >= 100) {
-        progress = 100;
-        clearInterval(interval);
-        setTimeout(() => setGalleryAnimating(false), 400);
-      }
-      setGalleryProgress(Math.min(100, Math.round(progress)));
-    }, 300);
   };
 
   const stats = useMemo(() => {
@@ -105,7 +94,7 @@ const Gallery: React.FC = () => {
               <motion.div
                 initial={{ opacity: 0, y: 40 }}
                 animate={
-                  galleryStarted && !galleryAnimating
+                  galleryStarted
                     ? { opacity: 1, y: 0 }
                     : { opacity: 0, y: 40 }
                 }
@@ -120,7 +109,7 @@ const Gallery: React.FC = () => {
               <motion.div
                 initial={{ opacity: 0, y: 40 }}
                 animate={
-                  galleryStarted && !galleryAnimating
+                  galleryStarted
                     ? { opacity: 1, y: 0 }
                     : { opacity: 0, y: 40 }
                 }
@@ -135,7 +124,7 @@ const Gallery: React.FC = () => {
               <motion.div
                 initial={{ opacity: 0, y: 40 }}
                 animate={
-                  galleryStarted && !galleryAnimating
+                  galleryStarted
                     ? { opacity: 1, y: 0 }
                     : { opacity: 0, y: 40 }
                 }
@@ -150,7 +139,7 @@ const Gallery: React.FC = () => {
               <motion.div
                 initial={{ opacity: 0, y: 40 }}
                 animate={
-                  galleryStarted && !galleryAnimating
+                  galleryStarted
                     ? { opacity: 1, y: 0 }
                     : { opacity: 0, y: 40 }
                 }
@@ -254,56 +243,13 @@ const Gallery: React.FC = () => {
                 </button>
 
                 <p className="text-xs text-slate-500">
-                  ข้อมูลจาก mysan.dusit.ac.th &nbsp;&nbsp;|&nbsp;&nbsp; ต้องใส่ URL ให้ถูกต้องจึงจะกดปุ่มได้
+                  ข้อมูลจาก mysan.dusit.ac.th &nbsp;&nbsp;|&nbsp;&nbsp; กดปุ่มเพื่อเข้าดูได้เลย
                 </p>
               </div>
             </motion.div>
           )}
 
-          {galleryAnimating && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              className="relative rounded-3xl overflow-hidden bg-slate-950 border border-blue-500/30 shadow-2xl p-10 sm:p-14 flex flex-col items-center justify-center text-center space-y-6"
-            >
-              <div className="relative w-28 h-28">
-                <div className="absolute inset-0 rounded-full border-4 border-blue-500/20" />
-                <div className="absolute inset-0 rounded-full border-t-4 border-blue-400 animate-spin" style={{ animationDuration: '1.2s' }} />
-                <div className="absolute inset-3 rounded-full bg-gradient-to-br from-blue-500/20 to-indigo-500/20 animate-pulse" />
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <ImageIcon size={36} className="text-blue-400 animate-pulse" />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <h3 className="text-xl sm:text-2xl font-black text-white">
-                  ⏳ กำลังดึงข้อมูล... {galleryProgress}%
-                </h3>
-                <p className="text-sm text-blue-300 font-medium">
-                  {galleryProgress < 30 && '🔍 กำลังเชื่อมต่อกับฐานข้อมูล mysan.dusit.ac.th...'}
-                  {galleryProgress >= 30 && galleryProgress < 60 && '📂 กำลังดึงข้อมูลประวัติกิจกรรม...'}
-                  {galleryProgress >= 60 && galleryProgress < 90 && '🖼️ กำลังโหลดรูปภาพกิจกรรม...'}
-                  {galleryProgress >= 90 && '✅ กำลังจัดเรียง Timeline...'}
-                </p>
-              </div>
-
-              <div className="w-full max-w-sm h-3 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
-                <motion.div
-                  className="h-full bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-500 rounded-full"
-                  initial={{ width: '0%' }}
-                  animate={{ width: `${galleryProgress}%` }}
-                  transition={{ duration: 0.3, ease: 'easeOut' }}
-                />
-              </div>
-
-              <div className="flex items-center gap-2 text-xs text-slate-400">
-                <div className="w-2 h-2 rounded-full bg-blue-400 animate-pulse" />
-                <span>Activity Timeline Data Engine Active</span>
-              </div>
-            </motion.div>
-          )}
-
-          {galleryStarted && !galleryAnimating && (
+          {galleryStarted && (
             <>
               <div className="max-w-3xl mx-auto text-center mb-10">
                 <h2 className="text-2xl sm:text-3xl font-extrabold text-white mb-3">

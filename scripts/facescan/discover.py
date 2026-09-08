@@ -111,6 +111,7 @@ def from_search(
     log.info(f"Searching dusit.ac.th for: {query!r}")
 
     seen: Dict[str, Dict] = {}
+    exhausted: set = set()   # every post id encountered, filtered out or not
     for page in range(1, max_pages + 1):
         url = ("https://www.dusit.ac.th/home/" if page == 1
                else f"https://www.dusit.ac.th/home/page/{page}/")
@@ -123,6 +124,7 @@ def from_search(
             break
 
         added = 0
+        fresh = 0          # posts on this page not seen before, ignoring the year filter
         for loc in set(re.findall(
             r"https://www\.dusit\.ac\.th/home/\d{4}/\d+\.html", r.text
         )):
@@ -132,15 +134,20 @@ def from_search(
             year, aid = int(m.group(1)), m.group(2)
             if not (MIN_YEAR <= year <= MAX_YEAR):
                 continue
-            if years and year not in years:
+            if aid in seen or aid in exhausted:
                 continue
-            if aid in seen:
+            exhausted.add(aid)
+            fresh += 1
+            if years and year not in years:
                 continue
             seen[aid] = {"base_url": loc, "year": year, "article_id": aid}
             added += 1
 
         log.info(f"  search page {page}: +{added} (total {len(seen)})")
-        if added == 0:
+        # Results run newest-first, so with a year filter the early pages can
+        # legitimately contribute nothing. Only stop once a page shows no
+        # previously-unseen posts at all.
+        if fresh == 0:
             break
         time.sleep(delay)
 

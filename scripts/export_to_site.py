@@ -116,6 +116,9 @@ def main():
     ap.add_argument("--dry-run", action="store_true", help="report changes without writing")
     ap.add_argument("--no-context", action="store_true",
                     help="skip fetching description text for new activities")
+    ap.add_argument("--min-year", type=int, metavar="BE",
+                    help="drop activities before this Buddhist-era year "
+                         "(e.g. 2560), applied to both existing and new entries")
     args = ap.parse_args()
 
     results_file = person_dir(args.person_id) / "results.json"
@@ -184,6 +187,15 @@ def main():
             added_activities += 1
             added_images += len(g["images"])
             log.info(f"  + {key} ({len(g['images'])} images) {g['title'][:45]}")
+
+    if args.min_year:
+        before_a = len(existing)
+        before_i = sum(len(a["images"]) for a in existing)
+        existing = [a for a in existing if int(a.get("year", 0)) >= args.min_year]
+        dropped_a = before_a - len(existing)
+        dropped_i = before_i - sum(len(a["images"]) for a in existing)
+        log.info(f"min-year {args.min_year}: dropped {dropped_a} activities / "
+                 f"{dropped_i} images from before พ.ศ. {args.min_year}")
 
     existing.sort(key=lambda a: (-int(a.get("year", 0)), a.get("id", "")))
 
