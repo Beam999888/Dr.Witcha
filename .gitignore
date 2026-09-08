@@ -65,6 +65,9 @@ backend/scanner/
 # Face scan output (downloaded images, embeddings, URL pool, reports)
 output/
 
+# Timestamped backups written by scripts/export_to_site.py
+*.bak
+
 # Env & Secrets
 .env
 .env.local
