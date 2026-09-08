@@ -4,3 +4,10 @@ opencv-python-headless
 numpy
 insightface
 onnxruntime
+
+# Face scanning pipeline (scripts/scan_dusit_faces.py)
+ultralytics
+requests
+beautifulsoup4
+lxml
+tqdm

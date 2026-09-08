@@ -62,6 +62,9 @@ backend/face_database.json
 backend/models/
 backend/scanner/
 
+# Face scan output (downloaded images, embeddings, URL pool, reports)
+output/
+
 # Env & Secrets
 .env
 .env.local
