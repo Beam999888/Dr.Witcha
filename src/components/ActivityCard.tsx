@@ -3,6 +3,7 @@ import { Activity } from '../data/activities';
 import { Calendar, ChevronRight, Image as ImageIcon } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { usePortfolioStore } from '../store/usePortfolioStore';
+import { imageSrc } from '../lib/imageSrc';
 
 interface ActivityCardProps {
   activity: Activity;
@@ -32,7 +33,7 @@ const ActivityCard: React.FC<ActivityCardProps> = ({ activity, index }) => {
     >
       <div className="aspect-video relative overflow-hidden bg-slate-900">
         <img
-          src={coverImage}
+          src={imageSrc(coverImage)}
           alt={activity.title}
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-95 group-hover:opacity-100"
           onError={(e) => {

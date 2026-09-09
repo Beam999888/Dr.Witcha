@@ -2,6 +2,20 @@ import React, { useState, useEffect, useRef } from 'react';
 import { ShieldAlert, Users, Target, MapPin, Calendar, UserX, Cpu, Sparkles, AlertTriangle } from 'lucide-react';
 import * as faceapi from 'face-api.js';
 import { queuedFaceDetection } from '../utils/faceDetectionQueue';
+import { imageSrc } from '../lib/imageSrc';
+import bakedScans from '../data/faceScans.json';
+
+/**
+ * Face boxes computed ahead of time by scripts/precompute_face_boxes.py, using
+ * the same InsightFace backend. The deployed site has no backend to call, so
+ * these are what a visitor sees; `sim` is the raw cosine similarity, so the
+ * confidence slider still works entirely in the browser.
+ */
+type BakedFace = { id: number; x: number; y: number; w: number; h: number; sim: number };
+const baked = bakedScans as Record<string, { personCount: number; faces: BakedFace[] }>;
+
+/** Set VITE_API_BASE at build time to point at a deployed backend. */
+const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) || 'http://localhost:8000';
 
 interface FaceMatch {
   face_id: number;
@@ -24,12 +38,27 @@ interface FaceCanvasOverlayProps {
   isTargetMatch?: boolean;
   targetName?: string;
   onSelectImage?: () => void;
-  scanMode?: 'target' | 'all';
+  /** Match cut-off as a percentage (40 = cosine 0.40, the calibrated pipeline value). */
+  minConfidence?: number;
+  /** Use the pre-computed scans. False once a custom target face is uploaded. */
+  allowBaked?: boolean;
+  /** Photo + boxes only: no status header, legend or caption. */
+  bare?: boolean;
   targetImageUrl?: string;
 }
 
 let modelsLoaded = false;
 let modelsLoadingPromise: Promise<void> | null = null;
+
+/**
+ * Results already obtained from the backend, keyed by photo + cut-off.
+ * The detection queue only runs 3 requests at a time, so without this a photo
+ * opened in the lightbox would wait behind every card still in the grid.
+ */
+const scanCache = new Map<
+  string,
+  { matches: FaceMatch[]; personCount: number; engine: string }
+>();
 
 const loadModels = () => {
   if (modelsLoaded) return Promise.resolve();
@@ -80,7 +109,9 @@ export const FaceCanvasOverlay: React.FC<FaceCanvasOverlayProps> = ({
   isTargetMatch = true,
   targetName = 'ดร.วิชชา ฉิมพลี',
   onSelectImage,
-  scanMode = 'target',
+  minConfidence = 40,
+  bare = false,
+  allowBaked = true,
   targetImageUrl,
 }) => {
   const [isScanning, setIsScanning] = useState<boolean>(true);
@@ -93,6 +124,41 @@ export const FaceCanvasOverlay: React.FC<FaceCanvasOverlayProps> = ({
 
   useEffect(() => {
     let isMounted = true;
+
+    const pre = allowBaked ? baked[imageUrl] : undefined;
+    if (pre) {
+      // Number the boxes by confidence, so #1 is always the strongest match.
+      const matches: FaceMatch[] = [...pre.faces]
+        .sort((a, b) => b.sim - a.sim)
+        .map((f, i) => ({
+          face_id: i + 1,
+          center_x_pct: f.x,
+          center_y_pct: f.y,
+          width_pct: f.w,
+          height_pct: f.h,
+          is_target: f.sim >= minConfidence / 100,
+          match_name: f.sim >= minConfidence / 100 ? targetName : null,
+          match_role: null,
+          match_confidence: Math.round(f.sim * 10000) / 100,
+        }));
+      setFaceMatches(matches);
+      setPersonCount(pre.personCount || matches.length);
+      setAiEngine('INSIGHTFACE');
+      setTargetFace(matches.find((m) => m.is_target) || null);
+      setIsScanning(false);
+      return;
+    }
+
+    const cacheKey = `${imageUrl}|${minConfidence}`;
+    const cached = scanCache.get(cacheKey);
+    if (cached) {
+      setFaceMatches(cached.matches);
+      setPersonCount(cached.personCount);
+      setAiEngine(cached.engine);
+      setTargetFace(cached.matches.find((m) => m.is_target) || null);
+      setIsScanning(false);
+      return;
+    }
     setIsScanning(true);
 
     const imageToBase64 = (url: string): Promise<string> => {
@@ -132,12 +198,12 @@ export const FaceCanvasOverlay: React.FC<FaceCanvasOverlayProps> = ({
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 25000);
 
-        const body: Record<string, unknown> = { threshold: 0.85 };
+        const body: Record<string, unknown> = { threshold: minConfidence / 100 };
         if (imageBase64) body.image_base64 = imageBase64;
         else body.url = imageUrl;
         if (targetImageUrl) body.target_url = targetImageUrl;
 
-        const res = await fetch('http://localhost:8000/recognize-face', {
+        const res = await fetch(`${API_BASE}/recognize-face`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
@@ -164,9 +230,14 @@ export const FaceCanvasOverlay: React.FC<FaceCanvasOverlayProps> = ({
             // Deduplicate overlapping faces
             matches = deduplicateFaces(matches);
 
+            scanCache.set(cacheKey, {
+              matches,
+              personCount: data.person_count || matches.length,
+              engine: 'INSIGHTFACE',
+            });
             setFaceMatches(matches);
             setPersonCount(data.person_count || matches.length);
-            setAiEngine('DEEPFACE');
+            setAiEngine('INSIGHTFACE');
 
             const target = matches.find((m) => m.is_target);
             setTargetFace(target || null);
@@ -188,7 +259,7 @@ export const FaceCanvasOverlay: React.FC<FaceCanvasOverlayProps> = ({
         if (imageBase64) detectBody.image_base64 = imageBase64;
         else detectBody.url = imageUrl;
 
-        const res = await fetch('http://localhost:8000/detect-url', {
+        const res = await fetch(`${API_BASE}/detect-url`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(detectBody),
@@ -286,7 +357,7 @@ export const FaceCanvasOverlay: React.FC<FaceCanvasOverlayProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [imageUrl, targetName]);
+  }, [imageUrl, targetName, minConfidence, allowBaked]);
 
   const targetCount = faceMatches.filter((m) => m.is_target).length;
   const otherCount = faceMatches.length - targetCount;
@@ -294,53 +365,18 @@ export const FaceCanvasOverlay: React.FC<FaceCanvasOverlayProps> = ({
   return (
     <div
       onClick={onSelectImage}
-      className="group relative rounded-3xl overflow-hidden bg-slate-900 border border-slate-800 shadow-xl cursor-pointer hover:border-cyan-500/50 transition-all duration-300 flex flex-col w-full h-full font-['Prompt',_sans-serif]"
+      className={`group relative overflow-hidden bg-slate-950 flex flex-col w-full h-full font-['Prompt',_sans-serif] ${
+        bare
+          ? 'rounded-2xl border border-slate-800'
+          : `rounded-3xl bg-slate-900 border border-slate-800 shadow-xl ${onSelectImage ? 'cursor-pointer hover:border-cyan-500/50 transition-all duration-300' : ''}`
+      }`}
     >
-      {/* Top Security Status Header */}
-      <div className="absolute top-0 left-0 right-0 z-20 flex items-center justify-between p-3 bg-gradient-to-b from-slate-950/90 via-slate-950/60 to-transparent backdrop-blur-sm">
-        <div className="flex items-center gap-2">
-          <span className="flex h-2.5 w-2.5 relative">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-cyan-500"></span>
-          </span>
-          <span className="text-[11px] sm:text-xs font-bold tracking-wider uppercase text-cyan-300 flex items-center gap-1">
-            {isScanning ? (
-              'AI SCANNING...'
-            ) : aiEngine === 'DEEPFACE' ? (
-              <>
-                <ShieldAlert size={13} className="text-emerald-400" />
-                <span>DEEPFACE AI</span>
-              </>
-            ) : aiEngine === 'YOLOv8' ? (
-              <>
-                <Cpu size={13} className="text-emerald-400" />
-                <span>YOLOv8 AI</span>
-              </>
-            ) : aiEngine === 'FACE-API' ? (
-              <>
-                <Sparkles size={13} className="text-cyan-400" />
-                <span>BROWSER AI</span>
-              </>
-            ) : (
-              'AI FACE SCAN'
-            )}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-900/90 rounded-full border border-slate-700 text-xs font-semibold">
-          <Users size={13} className={targetCount > 0 ? 'text-emerald-400' : 'text-slate-400'} />
-          <span className={targetCount > 0 ? 'text-emerald-300' : 'text-slate-300'}>
-            {isScanning ? 'กำลังสแกน...' : `นับได้ ${personCount} คน`}
-          </span>
-        </div>
-      </div>
-
       {/* Main Photo View */}
       <div className="relative aspect-[4/3] w-full bg-slate-950 flex items-center justify-center overflow-hidden">
         {!imageError ? (
           <img
             ref={imgRef}
-            src={imageUrl}
+            src={imageSrc(imageUrl)}
             alt={activityTitle}
             onError={() => setImageError(true)}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
@@ -410,9 +446,8 @@ export const FaceCanvasOverlay: React.FC<FaceCanvasOverlayProps> = ({
               const filterName = isTarget ? 'url(#glow-green)' : 'url(#glow-red)';
 
               // Label text
-              const label = isTarget
-                ? `#${face.face_id} ${(face.match_name || targetName).split(' ').pop()} ${face.match_confidence}%`
-                : `#${face.face_id} ${face.match_confidence > 0 ? face.match_confidence + '%' : 'Unknown'}`;
+              // Colour carries the identity, so the label only needs the score.
+              const label = `#${face.face_id} ${face.match_confidence > 0 ? face.match_confidence + '%' : '-'}`;
 
               return (
                 <g key={face.face_id} filter={filterName}>
@@ -530,34 +565,19 @@ export const FaceCanvasOverlay: React.FC<FaceCanvasOverlayProps> = ({
           </svg>
         )}
 
-        {/* Target Name Badge - Floating above target face */}
-        {!isScanning && targetFace && scanMode === 'target' && (
-          <div
-            className="absolute z-15 pointer-events-none flex items-center gap-1.5 px-3 py-1.5 bg-emerald-950/95 border-2 border-emerald-400 rounded-lg text-emerald-200 text-[11px] font-bold shadow-lg shadow-emerald-950/80"
-            style={{
-              left: `${targetFace.center_x_pct}%`,
-              top: `${Math.max(4, targetFace.center_y_pct - targetFace.height_pct / 2 - 12)}%`,
-              transform: 'translateX(-50%)',
-            }}
-          >
-            <div className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>🎯 {targetFace.match_name || targetName}</span>
-            <span className="text-emerald-400 font-mono">{targetFace.match_confidence}%</span>
-          </div>
-        )}
 
         {/* OFFLINE message */}
         {!isScanning && aiEngine === 'OFFLINE' && (
           <div className="absolute inset-0 flex items-center justify-center z-20 pointer-events-none">
             <div className="flex items-center gap-2 px-4 py-2 bg-slate-900/95 border border-amber-500/50 rounded-xl text-amber-300 text-xs font-bold shadow-lg">
               <AlertTriangle size={16} className="text-amber-400" />
-              <span>⚠️ Backend AI ไม่ได้ทำงาน - กรุณารัน python main.py</span>
+              <span>สแกนสดไม่พร้อม — ต้องเชื่อมต่อ AI Backend</span>
             </div>
           </div>
         )}
 
         {/* Legend */}
-        {!isScanning && faceMatches.length > 0 && (
+        {!bare && !isScanning && faceMatches.length > 0 && (
           <div className="absolute bottom-14 left-3 z-20 pointer-events-none flex flex-col gap-1">
             {targetCount > 0 && (
               <div className="flex items-center gap-1.5 px-2 py-1 bg-emerald-900/90 border border-emerald-500/50 rounded-lg text-emerald-300 text-[10px] font-bold shadow-lg">
@@ -582,6 +602,7 @@ export const FaceCanvasOverlay: React.FC<FaceCanvasOverlayProps> = ({
       </div>
 
       {/* Bottom Info Details Card */}
+      {!bare && (
       <div className="p-4 bg-slate-900/95 border-t border-slate-800/80 space-y-2 flex-1 flex flex-col justify-between">
         <div className="flex items-start justify-between gap-2">
           <h4 className="text-xs sm:text-sm font-bold text-white line-clamp-1 group-hover:text-cyan-400 transition-colors">
@@ -610,6 +631,7 @@ export const FaceCanvasOverlay: React.FC<FaceCanvasOverlayProps> = ({
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 };

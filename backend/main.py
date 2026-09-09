@@ -34,7 +34,7 @@ from scanner.detector import FaceDetector
 from scanner.recognizer import FaceRecognizer
 
 _detector = FaceDetector(ctx_id=-1, det_size=(640, 640))
-_recognizer = FaceRecognizer(threshold=0.45)
+_recognizer = FaceRecognizer(threshold=0.40)
 print("[Server] InsightFace loaded!")
 
 # ── Load face database ──
@@ -47,7 +47,7 @@ print(f"[Server] Face Database: {face_db.get_person_count()} person(s).")
 class RecognizeFaceRequest(BaseModel):
     url: Optional[str] = None
     image_base64: Optional[str] = None
-    threshold: float = 0.45
+    threshold: float = 0.40
 
 
 class UrlDetectRequest(BaseModel):
@@ -89,7 +89,7 @@ def _load_image(url: Optional[str] = None, image_base64: Optional[str] = None) -
         raise ValueError("No image provided")
 
 
-def _process_image(img: np.ndarray, threshold: float = 0.45) -> dict:
+def _process_image(img: np.ndarray, threshold: float = 0.40) -> dict:
     """
     Full InsightFace pipeline:
     1. Detect all faces (SCRFD)

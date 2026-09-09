@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { usePortfolioStore } from '../store/usePortfolioStore';
 import { Activity } from '../data/activities';
+import { imageSrc } from '../lib/imageSrc';
 
 const DetailModal: React.FC = () => {
   const { 
@@ -178,7 +179,7 @@ const DetailModal: React.FC = () => {
                     <AnimatePresence mode="wait">
                       <motion.img
                         key={currentImageIndex}
-                        src={currentImage}
+                        src={imageSrc(currentImage)}
                         alt={`${selectedActivity.title} - รูปที่ ${currentImageIndex + 1}`}
                         initial={{ opacity: 0, scale: 1.02 }}
                         animate={{ opacity: 1, scale: 1 }}
@@ -301,7 +302,7 @@ const DetailModal: React.FC = () => {
                             : 'border-transparent opacity-50 hover:opacity-100'
                         }`}
                       >
-                        <img src={img} alt={`thumb-${idx}`} className="w-full h-full object-cover" />
+                        <img src={imageSrc(img)} loading="lazy" alt={`thumb-${idx}`} className="w-full h-full object-cover" />
                       </button>
                     ))}
                   </div>

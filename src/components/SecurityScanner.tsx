@@ -19,16 +19,23 @@ import {
   X
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { imageSrc } from '../lib/imageSrc';
+
+/**
+ * The reference photo the baked-in scans (src/data/faceScans.json) were
+ * computed against. Upload a different face and those results no longer
+ * apply, so the overlay has to ask a live backend instead.
+ */
+const DEFAULT_TARGET_IMAGE =
+  'https://www.dusit.ac.th/home/wp-content/gallery/20-12-66-ae-e0b8aae0b8a0e0b8b2e0b884e0b893e0b8b2e0b888e0b8b2e0b8a3e0b98ce0b8a2/AP7A6353_resize.JPG';
 
 export const SecurityScanner: React.FC = () => {
   const { activitiesList } = usePortfolioStore();
-  const [targetImage, setTargetImage] = useState<string | null>(
-    'https://www.dusit.ac.th/home/wp-content/gallery/20-12-66-ae-e0b8aae0b8a0e0b8b2e0b884e0b893e0b8b2e0b888e0b8b2e0b8a3e0b98ce0b8a2/AP7A6353_resize.JPG'
-  );
+  const [targetImage, setTargetImage] = useState<string | null>(DEFAULT_TARGET_IMAGE);
   const [targetName, setTargetName] = useState<string>('ดร.วิชชา ฉิมพลี (บุคคลเป้าหมาย)');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedYear, setSelectedYear] = useState<number | 'all'>('all');
-  const [minConfidence, setMinConfidence] = useState<number>(90);
+  const [minConfidence, setMinConfidence] = useState<number>(40);
   const [activeModalImage, setActiveModalImage] = useState<{
     activity: Activity;
     imageUrl: string;
@@ -36,7 +43,6 @@ export const SecurityScanner: React.FC = () => {
   const [scanStarted, setScanStarted] = useState<boolean>(false);
   const [isAnimating, setIsAnimating] = useState<boolean>(false);
   const [scanProgress, setScanProgress] = useState<number>(0);
-  const [scanMode, setScanMode] = useState<'target' | 'all'>('target');
 
   const handleStartScan = useCallback(() => {
     setScanStarted(true);
@@ -171,40 +177,13 @@ export const SecurityScanner: React.FC = () => {
               </p>
             </div>
 
-            {/* Scan Mode Selector */}
-            <div className="space-y-3">
-              <label className="text-xs text-slate-400 font-medium">เลือกโหมดสแกน:</label>
-              <div className="inline-flex p-1.5 bg-slate-950 rounded-2xl border border-slate-800">
-                <button
-                  onClick={() => setScanMode('target')}
-                  className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs transition-all duration-300 ${
-                    scanMode === 'target'
-                      ? 'bg-gradient-to-r from-emerald-600 to-emerald-500 text-white shadow-lg shadow-emerald-900/30'
-                      : 'text-slate-400 hover:text-white hover:bg-slate-900'
-                  }`}
-                >
-                  <Target size={16} />
-                  <span>🟢 สแกน ดร.วิชชา เท่านั้น</span>
-                </button>
-                <button
-                  onClick={() => setScanMode('all')}
-                  className={`flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs transition-all duration-300 ${
-                    scanMode === 'all'
-                      ? 'bg-gradient-to-r from-red-600 to-orange-500 text-white shadow-lg shadow-red-900/30'
-                      : 'text-slate-400 hover:text-white hover:bg-slate-900'
-                  }`}
-                >
-                  <Users size={16} />
-                  <span>🔴 สแกนทุกคน & นับจำนวน</span>
-                </button>
-              </div>
-              <p className="text-xs text-slate-500">
-                {scanMode === 'target'
-                  ? '🟢 วงกลมสีเขียว = ดร.วิชชา ฉิมพลี | ใช้ DeepFace AI จำแนกตัวตน'
-                  : '🔴 วงกลมสีแดง = บุคคลอื่น | 🟢 สีเขียว = ดร.วิชชา | นับจำนวนคนทั้งหมด'
-                }
-              </p>
-            </div>
+            <p className="text-xs text-slate-400 max-w-lg">
+              <span className="text-emerald-400 font-bold">🟢 กรอบเขียว = ดร.วิชชา ฉิมพลี</span>
+              {'  ·  '}
+              <span className="text-red-400 font-bold">🔴 กรอบแดง = บุคคลอื่น</span>
+              <br />
+              สแกนใบหน้าทุกคนในภาพ แล้วระบุตัวตนด้วย InsightFace ArcFace
+            </p>
 
             <button
               onClick={handleStartScan}
@@ -219,7 +198,7 @@ export const SecurityScanner: React.FC = () => {
             </button>
 
             <p className="text-xs text-slate-500">
-              ใช้โมเดล AI: YOLOv8 · DeepFace · FaceNet&nbsp;&nbsp;|&nbsp;&nbsp;กดเพื่อเริ่มสแกนอัตโนมัติ
+              ใช้โมเดล AI: InsightFace SCRFD (ตรวจจับ) · ArcFace 512-D (ระบุตัวตน)&nbsp;&nbsp;|&nbsp;&nbsp;กดเพื่อเริ่มสแกนอัตโนมัติ
             </p>
           </div>
         </motion.div>
@@ -291,7 +270,7 @@ export const SecurityScanner: React.FC = () => {
             {targetImage ? (
               <>
                 <img 
-                  src={targetImage} 
+                  src={imageSrc(targetImage)} 
                   alt="Target Person" 
                   className="w-full h-full object-cover rounded-xl"
                 />
@@ -326,7 +305,7 @@ export const SecurityScanner: React.FC = () => {
             />
             <button
               onClick={() => {
-                setTargetImage('https://www.dusit.ac.th/home/wp-content/gallery/20-12-66-ae-e0b8aae0b8a0e0b8b2e0b884e0b893e0b8b2e0b888e0b8b2e0b8a3e0b98ce0b8a2/AP7A6353_resize.JPG');
+                setTargetImage(DEFAULT_TARGET_IMAGE);
                 setTargetName('ดร.วิชชา ฉิมพลี (ตัวอย่าง)');
               }}
               className="w-full py-2 bg-cyan-950/80 hover:bg-cyan-900 border border-cyan-800 text-cyan-300 text-xs font-semibold rounded-xl transition-all"
@@ -370,8 +349,8 @@ export const SecurityScanner: React.FC = () => {
               </div>
               <input 
                 type="range" 
-                min="80" 
-                max="99" 
+                min="40" 
+                max="90" 
                 value={minConfidence}
                 onChange={(e) => setMinConfidence(Number(e.target.value))}
                 className="w-full accent-cyan-500 cursor-pointer"
@@ -418,7 +397,7 @@ export const SecurityScanner: React.FC = () => {
           <span className="text-xs text-slate-400">คลิกที่ภาพเพื่อขยายดูวงกลมพิกัดใบหน้าและสถิติคนในภาพ</span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {filteredItems.map((item, idx) => (
             <FaceCanvasOverlay 
               key={`${item.activity.id}-${idx}`}
@@ -428,12 +407,9 @@ export const SecurityScanner: React.FC = () => {
               where={item.activity.where}
               year={item.activity.year}
               targetName={targetName}
-              scanMode={scanMode}
+              minConfidence={minConfidence}
               targetImageUrl={targetImage || undefined}
-              onSelectImage={() => {
-                usePortfolioStore.getState().setSelectedActivity(item.activity);
-                usePortfolioStore.getState().setModalOpen(true);
-              }}
+              allowBaked={targetImage === DEFAULT_TARGET_IMAGE}
             />
           ))}
         </div>
@@ -481,10 +457,18 @@ export const SecurityScanner: React.FC = () => {
 
               {/* Large Photo Display Area (Fixed Height & High Resolution) */}
               <div className="relative min-h-[350px] max-h-[60vh] w-full rounded-2xl overflow-hidden bg-slate-950 border border-slate-800 flex items-center justify-center">
-                <img 
-                  src={activeModalImage.imageUrl} 
-                  alt={activeModalImage.activity.title} 
-                  className="w-full h-full object-contain max-h-[58vh]"
+                <FaceCanvasOverlay
+                  key={activeModalImage.imageUrl}
+                  bare
+                  imageUrl={activeModalImage.imageUrl}
+                  activityTitle={activeModalImage.activity.title}
+                  date={activeModalImage.activity.date}
+                  where={activeModalImage.activity.where}
+                  year={activeModalImage.activity.year}
+                  targetName={targetName}
+                  minConfidence={minConfidence}
+                  targetImageUrl={targetImage || undefined}
+                  allowBaked={targetImage === DEFAULT_TARGET_IMAGE}
                 />
               </div>
 
