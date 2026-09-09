@@ -58,9 +58,10 @@ poetry.lock
 *.h5
 *.pb
 *.ckpt
+# The reference face embeddings are biometric data about a real person and
+# this repository is public — rebuild them locally with face_scan.py train.
 backend/face_database.json
 backend/models/
-backend/scanner/
 
 # Face scan output (downloaded images, embeddings, URL pool, reports)
 output/

@@ -5,9 +5,12 @@ numpy
 insightface
 onnxruntime
 
-# Face scanning pipeline (scripts/scan_dusit_faces.py)
+# Face scanning pipeline (scripts/face_scan.py)
 ultralytics
 requests
 beautifulsoup4
 lxml
 tqdm
+
+# Image resizing (scripts/localize_images.py)
+Pillow
